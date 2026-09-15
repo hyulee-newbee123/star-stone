@@ -167,6 +167,17 @@ header.hero .hero-sub {
   background: rgba(255, 107, 107, 0.08);
 }
 
+.pill-cost {
+  appearance: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.pill-cost:hover {
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
 .nav-toggle {
   display: none;
 }
@@ -1720,6 +1731,11 @@ body.can-modal-open {
   margin-bottom: 12px;
 }
 
+.cost-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  max-width: 760px;
+}
+
 .form-grid label, .field {
   display: flex;
   flex-direction: column;
@@ -2862,6 +2878,10 @@ body.picker-open {
 
   .form-grid {
     grid-template-columns: 1fr;
+  }
+
+  .form-grid.cost-grid {
+    grid-template-columns: 1fr 1fr;
   }
 
   .ai-goals {

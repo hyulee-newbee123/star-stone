@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#07060c" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>星源工坊 · 星源石模拟合成器 v2.4</title>
+  <title>星源工坊 · 星源石模拟合成器 v2.5</title>
   <meta name="description" content="星源石合成 / 洗练 / 锤炼模拟器。按官方权重不放回演算概率，公益开源，仅供娱乐。" />
-  <meta property="og:title" content="星源工坊 · 星源石模拟合成器 v2.4" />
+  <meta property="og:title" content="星源工坊 · 星源石模拟合成器 v2.5" />
   <meta property="og:description" content="自定义胚子、合成、洗练、锤炼与玉玺演算。非官方模拟器，仅供娱乐。" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://hyulee-newbee123.github.io/star-stone/" />
@@ -25,7 +25,7 @@
       <div class="eyebrow">时空秘境 · 星核工坊</div>
       <div class="hero-title">
         <h1>星源石合成器</h1>
-        <span class="ver">v2.4</span>
+        <span class="ver">v2.5</span>
       </div>
       <p class="hero-sub">自定义胚子 · 合成 · 洗练 · 锤炼 · 玉玺演算</p>
       <div class="hero-spent">
@@ -37,7 +37,7 @@
           <div class="pill">背包 <span class="num" id="stat-bag">0</span></div>
           <div class="pill" title="累计获得的 2 条史诗及以上技攻石">2史技 <span class="num" id="stat-skill2">0</span></div>
           <div class="pill" title="累计获得的 3 条史诗及以上技攻石">3史技 <span class="num" id="stat-skill3">0</span></div>
-          <div class="pill" id="stat-cost-wrap" title="">成本 <span class="num" id="stat-cost">0</span></div>
+          <button type="button" class="pill pill-cost" id="stat-cost-wrap" title="点击修改价格">成本 <span class="num" id="stat-cost">0</span></button>
           <button type="button" class="pill pill-clear" data-clear-bag>清空</button>
         </div>
       </div>
@@ -51,6 +51,7 @@
         <b>工坊菜单</b>
       </div>
       <div class="tabs-track sidenav-track">
+        <button type="button" data-tab="cost">成本</button>
         <button type="button" class="active" data-tab="craft">打造</button>
         <button type="button" data-tab="forge">合成</button>
         <button type="button" data-tab="wash">洗练</button>
@@ -252,7 +253,7 @@
 
       <div class="ai-eval">
         <h2>AI评测</h2>
-        <p class="hint">只算史诗品质、只算技能攻击力。每种目标填要几颗，多次模拟后按成本给出最合适的合成方案。合成一律用固能环保住史诗技攻。</p>
+        <p class="hint">只算史诗品质、只算技能攻击力。每种目标填要几颗，多次模拟后按「成本」页的现价给出最合适的合成方案。合成一律用固能环保住史诗技攻。</p>
         <div class="form-grid ai-goals">
           <label>1条技能攻击
             <input type="number" id="ai-want-1" min="0" max="30" value="0" />
@@ -354,12 +355,43 @@
       </div>
     </section>
 
+    <section id="panel-cost" class="panel">
+      <h2>拍卖行成本</h2>
+      <p class="hint">游戏里价格常变，按你看到的现价自己填，单位是块钱。保存在这台设备上，顶栏「清空」不会清掉。生成、固能环、锤炼和演算都会用这些数字。</p>
+      <div class="form-grid cost-grid">
+        <label>1 史诗技攻
+          <input type="number" id="cost-gen-1" min="0" step="1" inputmode="numeric" />
+        </label>
+        <label>2 史诗技攻
+          <input type="number" id="cost-gen-2" min="0" step="1" inputmode="numeric" />
+        </label>
+        <label>3 史诗技攻
+          <input type="number" id="cost-gen-3" min="0" step="1" inputmode="numeric" />
+        </label>
+        <label>4 史诗技攻
+          <input type="number" id="cost-gen-4" min="0" step="1" inputmode="numeric" />
+        </label>
+        <label>固能环
+          <input type="number" id="cost-ring" min="0" step="1" inputmode="numeric" />
+        </label>
+        <label>锤炼之刃
+          <input type="number" id="cost-blade" min="0" step="1" inputmode="numeric" />
+        </label>
+        <label>终炼之刃
+          <input type="number" id="cost-final-blade" min="0" step="1" inputmode="numeric" />
+        </label>
+      </div>
+      <div class="btn-row">
+        <button type="button" class="btn" id="btn-cost-reset">恢复默认价</button>
+      </div>
+    </section>
+
     <section id="panel-rules" class="panel">
       <h2>模拟规则</h2>
       <div class="rules">
         <p><b>星尘罐</b>：按 <code>CAN_DROPS</code> 加权开罐，总权重 100，weight 即百分率。支持单开、10 连、100 连、一直开到锤炼之刃。结果弹窗只汇总可交易 / 账号绑定，不逐条列出。本页单独统计各道具数量，不进背包、不计顶栏成本，顶栏「清空」也不影响本页。</p>
-        <p><b>版本更新 · v2.4</b></p>
-        <p>调整成本：1 史诗技攻 40 块钱、2 史诗技攻 640 块钱、3 史诗技攻 3888 块钱、固能环 100 块钱、锤炼之刃 1000 块钱。4 史诗技攻与终炼之刃不变。完整记录见仓库里的 <code>更新日志.txt</code>。</p>
+        <p><b>版本更新 · v2.5</b></p>
+        <p>成本改为在「成本」页按拍卖行现价自行填写，保存在本机。完整记录见仓库里的 <code>更新日志.txt</code>。</p>
         <p><b>品级槽位</b>：稀有 2 条 · 神器 3 条 · 史诗 4 条。合成结果继承目标石品级与星序。</p>
         <p><b>合成</b>：从目标石与材料石的全部词条组成抽取池，按官方权重不放回抽取到目标石槽位数。同品级时每条均等；不同品级时目标与材料权重不同。同一条来源不会被抽中两次，因此 3 史诗技攻 + 3 史诗技攻不可能出 1 技攻。</p>
         <p><b>合成官方权重</b>：下表为该石上「每一条」在单槽被抽中的公示值（除尽后四舍五入）。抽取和演算会按两石合计 100% 归一，不因四舍五入亏掉或多出一点。</p>
@@ -428,7 +460,7 @@
           </table>
         </div>
         <p><b>星序</b>：1~12，对应辰初到帝座，仅作收藏与展示。</p>
-        <p><b>词条数值</b>：词条效果、抗魔、品级槽位、洗练 / 鉴定 / 合成 / 锤炼概率和成本都在 <code>js/affix-config.js</code>，改完保存后刷新即可。未填写的词条效果显示「待填」；未填抗魔暂按旧的品质统一值。</p>
+        <p><b>词条数值</b>：词条效果、抗魔、品级槽位、洗练 / 鉴定 / 合成 / 锤炼概率都在 <code>js/affix-config.js</code>，改完保存后刷新即可。成本请到「成本」页按拍卖行现价填写。未填写的词条效果显示「待填」；未填抗魔暂按旧的品质统一值。</p>
         <p><b>抗魔</b>：石头本身没有抗魔，只把各词条对应品质的 <code>exo</code> 相加。</p>
         <div class="value-table-wrap">
           <table class="value-table">

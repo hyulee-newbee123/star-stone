@@ -1,4 +1,5 @@
 const STORAGE_KEY = "dnf-xingyuanshi-workshop-v1";
+const COST_KEY = "dnf-xingyuanshi-cost-v1";
 
 const state = {
   bag: [],
@@ -106,6 +107,111 @@ function fmtCost(n) {
 
 function costYuan(n) {
   return `${fmtCost(n)}块钱`;
+}
+
+function cloneCost(src) {
+  const c = src || {};
+  const g = c.generate || {};
+  return {
+    generate: { 1: g[1], 2: g[2], 3: g[3], 4: g[4] },
+    ring: c.ring,
+    blade: c.blade,
+    finalBlade: c.finalBlade,
+  };
+}
+
+function parseYuan(raw, fallback) {
+  if (raw === "" || raw == null) return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || n < 0) return fallback;
+  return n;
+}
+
+function sanitizeCost(raw, fallback) {
+  const base = cloneCost(fallback || DEFAULT_COST);
+  const src = raw && typeof raw === "object" ? raw : {};
+  const g = src.generate || {};
+  return {
+    generate: {
+      1: parseYuan(g[1], base.generate[1]),
+      2: parseYuan(g[2], base.generate[2]),
+      3: parseYuan(g[3], base.generate[3]),
+      4: parseYuan(g[4], base.generate[4]),
+    },
+    ring: parseYuan(src.ring, base.ring),
+    blade: parseYuan(src.blade, base.blade),
+    finalBlade: parseYuan(src.finalBlade, base.finalBlade),
+  };
+}
+
+function applyCost(next) {
+  const c = sanitizeCost(next, DEFAULT_COST);
+  COST.generate[1] = c.generate[1];
+  COST.generate[2] = c.generate[2];
+  COST.generate[3] = c.generate[3];
+  COST.generate[4] = c.generate[4];
+  COST.ring = c.ring;
+  COST.blade = c.blade;
+  COST.finalBlade = c.finalBlade;
+}
+
+function saveCost() {
+  try {
+    localStorage.setItem(COST_KEY, JSON.stringify(cloneCost(COST)));
+  } catch {
+    /* ignore quota */
+  }
+}
+
+function loadCost() {
+  try {
+    applyCost(JSON.parse(localStorage.getItem(COST_KEY) || "null"));
+  } catch {
+    applyCost(DEFAULT_COST);
+  }
+}
+
+function fillCostInputs() {
+  const set = (id, n) => {
+    const el = $(id.startsWith("#") ? id : `#${id}`);
+    if (el) el.value = String(n);
+  };
+  set("cost-gen-1", COST.generate[1]);
+  set("cost-gen-2", COST.generate[2]);
+  set("cost-gen-3", COST.generate[3]);
+  set("cost-gen-4", COST.generate[4]);
+  set("cost-ring", COST.ring);
+  set("cost-blade", COST.blade);
+  set("cost-final-blade", COST.finalBlade);
+}
+
+function readCostInputs() {
+  applyCost({
+    generate: {
+      1: parseYuan($("#cost-gen-1")?.value, COST.generate[1]),
+      2: parseYuan($("#cost-gen-2")?.value, COST.generate[2]),
+      3: parseYuan($("#cost-gen-3")?.value, COST.generate[3]),
+      4: parseYuan($("#cost-gen-4")?.value, COST.generate[4]),
+    },
+    ring: parseYuan($("#cost-ring")?.value, COST.ring),
+    blade: parseYuan($("#cost-blade")?.value, COST.blade),
+    finalBlade: parseYuan($("#cost-final-blade")?.value, COST.finalBlade),
+  });
+}
+
+function onCostEdited(ev) {
+  readCostInputs();
+  saveCost();
+  fillConfigCopy();
+  if (ev && ev.type === "change") fillCostInputs();
+}
+
+function resetCost() {
+  applyCost(DEFAULT_COST);
+  saveCost();
+  fillCostInputs();
+  fillConfigCopy();
+  toast("已恢复默认价");
 }
 
 function stoneHTML(stone, opts = {}) {
@@ -1471,6 +1577,12 @@ function bind() {
   $("#btn-calc").addEventListener("click", runCalc);
   $("#btn-batch").addEventListener("click", runBatch);
   $("#btn-ai-eval")?.addEventListener("click", runAiEval);
+  $$("#cost-gen-1, #cost-gen-2, #cost-gen-3, #cost-gen-4, #cost-ring, #cost-blade, #cost-final-blade").forEach((el) => {
+    el.addEventListener("change", onCostEdited);
+    el.addEventListener("input", onCostEdited);
+  });
+  $("#btn-cost-reset")?.addEventListener("click", resetCost);
+  $("#stat-cost-wrap")?.addEventListener("click", () => switchTab("cost"));
   $$("[data-clear-bag]").forEach((el) => {
     el.addEventListener("click", () => {
       if (!confirm("清空背包与统计？")) return;
@@ -1576,12 +1688,12 @@ function fillConfigCopy() {
 
   const costWrap = $("#stat-cost-wrap");
   if (costWrap) {
-    costWrap.title = `固能环 ${costYuan(COST.ring)} / 1史技 ${costYuan(COST.generate[1])} / 2史技 ${costYuan(COST.generate[2])} / 3史技 ${costYuan(COST.generate[3])} / 4史技 ${costYuan(COST.generate[4])} / 锤炼之刃 ${costYuan(COST.blade)} / 终炼之刃 ${costYuan(COST.finalBlade)}`;
+    costWrap.title = `点击修改价格。固能环 ${costYuan(COST.ring)} / 1史技 ${costYuan(COST.generate[1])} / 2史技 ${costYuan(COST.generate[2])} / 3史技 ${costYuan(COST.generate[3])} / 4史技 ${costYuan(COST.generate[4])} / 锤炼之刃 ${costYuan(COST.blade)} / 终炼之刃 ${costYuan(COST.finalBlade)}`;
   }
 
   const craftHint = $("#craft-hint");
   if (craftHint) {
-    craftHint.textContent = `先在这里做出星源石，放入背包后再去合成、洗练或锤炼。每个槽都会生成一条词条；没改过的槽会随机补一条 T${JUNK_MIN_TIER}～T7、不带皇冠的词条。生成成本：1 史诗技攻 ${costYuan(COST.generate[1])} · 2 史诗技攻 ${costYuan(COST.generate[2])} · 3 史诗技攻 ${costYuan(COST.generate[3])} · 4 史诗技攻 ${costYuan(COST.generate[4])}。合成本身不计成本，勾选固能环每次 ${costYuan(COST.ring)}。`;
+    craftHint.textContent = `先在这里做出星源石，放入背包后再去合成、洗练或锤炼。每个槽都会生成一条词条；没改过的槽会随机补一条 T${JUNK_MIN_TIER}～T7、不带皇冠的词条。生成成本按「成本」页现价：1 史诗技攻 ${costYuan(COST.generate[1])} · 2 史诗技攻 ${costYuan(COST.generate[2])} · 3 史诗技攻 ${costYuan(COST.generate[3])} · 4 史诗技攻 ${costYuan(COST.generate[4])}。合成本身不计成本，勾选固能环每次 ${costYuan(COST.ring)}。`;
   }
 
   const washHint = $("#wash-hint");
@@ -1606,7 +1718,7 @@ function fillConfigCopy() {
   }
   const ruleCost = $("#rule-cost");
   if (ruleCost) {
-    ruleCost.innerHTML = `<b>成本</b>：生成 1 / 2 / 3 / 4 条史诗技攻分别计 ${costYuan(COST.generate[1])} / ${costYuan(COST.generate[2])} / ${costYuan(COST.generate[3])} / ${costYuan(COST.generate[4])}。固能环 ${costYuan(COST.ring)}。锤炼之刃 ${costYuan(COST.blade)}，终炼之刃 ${costYuan(COST.finalBlade)}，空锤不计。顶栏 2史技、3史技、玉玺为累计获得颗数。下表是「只买 1 史诗技攻再往上合」的期望，不是生成按钮的标价。`;
+    ruleCost.innerHTML = `<b>成本</b>：价格在「成本」页填写，按拍卖行现价保存到本机。当前：生成 1 / 2 / 3 / 4 条史诗技攻分别计 ${costYuan(COST.generate[1])} / ${costYuan(COST.generate[2])} / ${costYuan(COST.generate[3])} / ${costYuan(COST.generate[4])}。固能环 ${costYuan(COST.ring)}。锤炼之刃 ${costYuan(COST.blade)}，终炼之刃 ${costYuan(COST.finalBlade)}，空锤不计。顶栏「清空」只清背包和统计，不清价格。顶栏 2史技、3史技、玉玺为累计获得颗数。下表是「只买 1 史诗技攻再往上合」的期望，不是生成按钮的标价。`;
   }
   const ruleSynth = $("#rule-synth-expect");
   if (ruleSynth) {
@@ -2020,6 +2132,7 @@ function renderAffixValueTable() {
 }
 
 load();
+loadCost();
 loadStarterBag();
 bind();
 initCustomForm();
@@ -2027,6 +2140,7 @@ renderCustomSlots();
 renderAffixValueTable();
 renderOddsTables();
 renderCanTally();
+fillCostInputs();
 fillConfigCopy();
 fillSkillSelects();
 applyPreset("seal");
