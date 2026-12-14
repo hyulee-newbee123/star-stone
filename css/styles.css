@@ -2,7 +2,7 @@
   --bg-0: #07060c;
   --bg-1: #100e18;
   --ink: #e8dcc4;
-  --ink-dim: #9a8d74;
+  --ink-dim: #b9b4c9;
   --gold: #d6b15a;
   --gold-bright: #f3d98a;
   --gold-deep: #8a6a2a;
@@ -11,8 +11,8 @@
   --epic: #f0a04a;
   --transcendent: #7ecbff;
   --origin: #ff6a3d;
-  --line: rgba(214, 177, 90, 0.28);
-  --panel: rgba(16, 14, 22, 0.78);
+  --line: #39354b;
+  --panel: #151420f7;
   --danger: #ff6b6b;
   --ok: #8fd18f;
 }
@@ -213,7 +213,7 @@ header.hero .hero-sub {
 
 .workspace {
   display: grid;
-  grid-template-columns: 168px minmax(0, 1fr);
+  grid-template-columns: 134px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -316,8 +316,9 @@ header.hero .hero-sub {
 
 .layout {
   display: grid;
-  grid-template-columns: 320px 1fr 300px;
-  grid-template-areas: "bag forge side";
+  grid-template-columns: minmax(280px, .82fr) minmax(0, 1.55fr);
+  grid-template-areas: "bag forge" "bag side";
+  grid-template-rows: auto 1fr;
   gap: 16px;
 }
 
@@ -1588,7 +1589,7 @@ body.can-modal-open {
 
 .sockets {
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   width: 100%;
   align-items: start;
@@ -1625,25 +1626,6 @@ body.can-modal-open {
 }
 
 .socket-head .btn { padding: 3px 8px; font-size: 11px; }
-
-.plus {
-  align-self: center;
-  font-family: "ZCOOL XiaoWei", serif;
-  font-size: 28px;
-  color: var(--gold);
-  width: 42px;
-  height: 42px;
-  line-height: 40px;
-  text-align: center;
-  border: 1px solid var(--gold-deep);
-  transform: rotate(45deg);
-  margin-top: 88px;
-}
-
-.plus span {
-  display: inline-block;
-  transform: rotate(-45deg);
-}
 
 .fuse-wrap { text-align: center; width: 100%; }
 
@@ -2661,6 +2643,7 @@ body.picker-open {
 
   .nav-bar {
     display: flex;
+    gap: 3px;
     align-items: center;
     justify-content: center;
     position: sticky;
@@ -2676,15 +2659,6 @@ body.picker-open {
 
   .workspace-main .panel {
     border-top: none;
-  }
-
-  #nav-now {
-    font-family: "ZCOOL XiaoWei", serif;
-    letter-spacing: 0.2em;
-    text-indent: 0.2em;
-    color: var(--gold-bright);
-    font-size: 20px;
-    text-align: center;
   }
 
   .sidenav-backdrop.show {
@@ -2807,33 +2781,9 @@ body.picker-open {
   .bag-hint-desk { display: none; }
   .bag-hint-phone { display: block; }
 
-  .inventory,
-  .history {
-    max-height: none;
-  }
-
-  .sockets {
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-
-  .plus {
-    margin: 0 auto;
-    width: 36px;
-    height: 36px;
-    line-height: 34px;
-    font-size: 18px;
-  }
+  .inventory, .history { max-height: 65dvh; }
 
   .socket { min-height: 0; }
-
-  .fuse-wrap {
-    position: sticky;
-    bottom: 0;
-    z-index: 8;
-    padding: 10px 0 calc(8px + env(safe-area-inset-bottom, 0px));
-    background: linear-gradient(180deg, transparent, rgba(7, 6, 12, 0.96) 28%);
-  }
 
   .fuse-wrap .btn.gold {
     width: 100%;
@@ -2888,13 +2838,7 @@ body.picker-open {
     grid-template-columns: 1fr 1fr;
   }
 
-  .custom-slot {
-    grid-template-columns: 36px 1fr;
-  }
-
-  .custom-slot select[data-rarity] {
-    grid-column: 2;
-  }
+  .custom-slot { grid-template-columns: 32px minmax(0, 1fr) 84px; }
 
   .btn-row .btn,
   .preset-grid .btn {
@@ -3075,4 +3019,135 @@ body.picker-open {
     font-size: 18px;
     letter-spacing: 0.1em;
   }
+}
+
+/* 打造与合成工作区 */
+body { background: radial-gradient(ellipse at 48% 0, #231c38, transparent 70%), #0b0b13; }
+header.hero { padding: 0 76px 14px; }
+header.hero .eyebrow, header.hero .hero-sub, .hero-spent-label, .ornament { display: none; }
+header.hero h1 { font-size: 32px; letter-spacing: .1em; }
+.hero-title { align-items: center; }
+.hero-title::before {
+  content: ""; width: 24px; height: 32px;
+  background: conic-gradient(from 30deg, #ffe9ab, #ad7133, #ffdd85, #fff5cb, #ba7e3a, #ffe9ab);
+  clip-path: polygon(50% 0, 100% 32%, 82% 78%, 50% 100%, 18% 78%, 0 32%);
+}
+.hero-spent { margin: 8px 0 0; width: 100%; }
+.wallet-list { gap: 6px; }
+.pill { min-width: auto; padding: 6px 12px; border-radius: 6px; background: #161521; }
+.pill .num { color: #fff1c1; font-size: 15px; }
+.sidenav, .panel, .stone, .socket, .stone-picker-panel { border-radius: 12px; }
+.panel::before, .panel::after { display: none; }
+.workspace-main, .layout > *, .custom-slot > *, .craft-form label { min-width: 0; }
+button.btn, select, input, label.check, .toast { border-radius: 7px; }
+button.btn, .custom-slot select, .form-grid select { min-height: 38px; font-size: 13px; }
+button.btn { background-color: #211f30; }
+button.btn:disabled { opacity: .45; cursor: default; }
+button:not(:disabled):active { filter: brightness(1.2); }
+:focus-visible { outline: 2px solid #a8ddff; outline-offset: 2px; }
+input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--gold-bright); }
+button.btn.primary, button.btn#go-forge {
+  background: linear-gradient(#ffe7a5, #eab764);
+  color: #31200c; border-color: #ffe3a2; font-weight: 700;
+}
+button.primary { width: 100%; min-height: 44px; font-size: 15px; }
+.craft-form h2, .batch-head h3 { font-size: 18px; color: var(--gold-bright); margin-bottom: 6px; }
+.batch-head, .forge-tools, .odds-head {
+  display: flex; gap: 8px; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; font-size: 13px; color: var(--ink-dim);
+}
+.batch-head { margin: 18px 0 8px; }
+.batch-head label, .forge-tools label { display: flex; align-items: center; gap: 6px; }
+.batch-head select, .stone-search {
+  color: var(--ink); border: 1px solid var(--line); font: inherit;
+  background: #0e0d17; min-height: 36px; padding: 6px 10px;
+}
+.stone-search { width: 100%; margin-bottom: 8px; font-size: 13px; }
+.stone-search::placeholder { color: #a49fb4; }
+.batch-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.batch-grid .btn { padding: 9px; display: grid; gap: 3px; text-align: left; }
+.batch-grid small { color: var(--gold-bright); font-size: 12px; }
+.craft-next { margin-top: 14px; flex-wrap: nowrap; }
+.craft-next button.btn { flex: 1 1 auto; padding-inline: 6px; }
+.bag-filters .btn { min-height: 34px; padding: 6px 9px; }
+.stone-top { flex-wrap: wrap; gap: 5px; padding: 0; }
+.stone-ribbon + .stone-top { padding-right: 56px; }
+.stone { background: linear-gradient(115deg, #211e30, #161521); }
+.stone-name { letter-spacing: .03em; font-weight: 600; }
+.stone-actions .btn { padding-inline: 6px; }
+.stone-picker { z-index: 60; }
+.stone-picker-panel { width: min(750px, 100%); }
+.stone-picker-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr)); }
+.stone-picker-list > :is(.empty, button) { grid-column: 1 / -1; }
+.forge { gap: 12px; }
+.forge-title { margin: 0; align-self: flex-start; }
+.forge-tools, #live-odds { width: 100%; }
+.forge-tools label { margin-left: auto; min-height: 36px; }
+.sockets { align-items: stretch; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.socket { min-height: 0; padding: 10px; background: #100f1a; border-style: solid; }
+.socket-head h3 { font-size: 15px; }
+.socket-head .btn { min-height: 32px; }
+.socket .stone { padding: 7px; border: none; box-shadow: none; }
+.socket .stone-top { flex-direction: column; align-items: flex-start; }
+.socket .btn.socket-pick { width: 100%; margin-top: 6px; }
+button.socket-empty {
+  width: 100%; cursor: pointer; background: transparent; border: 1px dashed #5d566b;
+  border-radius: 7px; color: var(--gold-bright); font: inherit; font-size: 14px;
+}
+.socket-empty b { font-size: 28px; font-weight: 400; }
+.socket-empty small, #fuse-preview { color: var(--ink-dim); font-size: 12px; }
+.fuse-wrap label.check { margin: 0; align-items: center; border: none; background: transparent; }
+#fuse-preview { padding: 4px 0 10px; line-height: 1.55; }
+#fuse-feedback { color: #91e6c4; margin: 10px 0 0; font-size: 13px; }
+.odds-head { margin-bottom: 8px; color: var(--gold-bright); }
+.toast { width: max-content; max-width: 90vw; font-size: 13px; letter-spacing: .02em; }
+@media (max-width: 1100px) {
+  .layout { grid-template-areas: "forge" "side" "bag"; grid-template-rows: auto; }
+  .layout .side { max-height: 200px; overflow: auto; }
+}
+@media (max-width: 900px) {
+  .app { padding: 8px 10px 36px; }
+  header.hero { padding: 0 0 10px; }
+  header.hero h1 { font-size: clamp(18px, 5.5vw, 25px); }
+  .hero-title { min-height: 36px; margin: 0; }
+  .hero-title::before, header.hero .ver { display: none; }
+  .wallet-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; gap: 4px; }
+  .pill { padding: 5px 2px; font-size: 11px; gap: 4px; flex-wrap: wrap; overflow-wrap: anywhere; }
+  .pill .num { font-size: 13px; }
+  .nav-toggle, .sfx-toggle { position: absolute; min-width: 56px; min-height: 36px; padding: 6px 10px; top: 8px; }
+  body.sidenav-open .nav-toggle { position: fixed; }
+  .nav-bar { padding: 4px; border-radius: 9px; margin-bottom: 8px; }
+  .nav-bar button {
+    flex: 1; min-height: 40px; white-space: nowrap; background: transparent; color: var(--ink-dim);
+    border: 0; border-radius: 7px; font: inherit; font-size: 14px; cursor: pointer;
+  }
+  .nav-bar [aria-current], #nav-more.active { background: #413651; color: #ffe2a0; }
+  .panel { padding: 12px; }
+  .craft-form .form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .craft-page .btn-row .btn { flex: 1 1 auto; }
+  .custom-slot select, .form-grid select { min-width: 0; padding-inline: 6px; }
+  .stone-picker { align-items: end; padding: 0; }
+  .stone-picker-panel { height: 88dvh; max-height: 88dvh; border-radius: 16px 16px 0 0; padding: 12px; }
+}
+@media (max-width: 560px) {
+  .sockets { gap: 6px; }
+  .socket { padding: 6px; }
+  .socket-head { gap: 2px; }
+  .socket-head h3 { font-size: 13px; letter-spacing: .03em; }
+  .socket .affixes li { padding: 3px 1px; flex-wrap: wrap; gap: 2px; font-size: 11px; }
+  .socket .affixes .rarity { font-size: 10px; }
+  .socket .stone-name { font-size: 13px; }
+  .socket .stone { padding: 3px 4px; }
+  .socket .star-idx, .socket .exo { letter-spacing: 0; }
+  .socket .tags { display: none; }
+  .socket .btn, .bag-filters button.btn { padding: 6px; font-size: 12px; min-height: 36px; }
+  .forge-tools { gap: 5px; }
+  .forge-tools button.btn { padding: 6px; font-size: 12px; }
+  .forge-tools label { font-size: 12px; }
+  .batch-grid .btn { padding: 8px; font-size: 12px; }
+}
+
+#fuse-preview strong { display: block; margin-top: 5px; color: var(--gold-bright); font-size: 14px; }
+@media (max-width: 900px) {
+  .toast { top: 8px; bottom: auto; }
 }

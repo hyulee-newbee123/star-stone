@@ -6,6 +6,10 @@ const state = {
   targetId: null,
   matId: null,
   lastResult: null,
+  lastMaterial: null,
+  search: "",
+  bagLimit: 24,
+  pickerLimit: 24,
   history: [],
   stats: { fuses: 0, seals: 0, treasures: 0, origins: 0, skill2: 0, skill3: 0, cost: 0 },
   washLock: -1,
@@ -52,6 +56,10 @@ function save() {
     STORAGE_KEY,
     JSON.stringify({
       bag: state.bag.map(serializeStone),
+      targetId: state.targetId,
+      matId: state.matId,
+      ring: $("#use-ring").checked,
+      quick: $("#quick-fuse").checked,
       stats: state.stats,
       history: state.history.slice(0, 20),
       canCounts: state.canCounts,
@@ -65,6 +73,11 @@ function load() {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
     if (!raw) return;
     state.bag = (raw.bag || []).map(restoreStone);
+    state.targetId = findStone(raw.targetId)?.id || null;
+    const mat = findStone(raw.matId);
+    state.matId = canFuse(mat) && mat.id !== state.targetId ? mat.id : null;
+    $("#use-ring").checked = !!raw.ring;
+    $("#quick-fuse").checked = !!raw.quick;
     state.stats = { fuses: 0, seals: 0, treasures: 0, origins: 0, skill2: 0, skill3: 0, cost: 0, ...raw.stats };
     state.history = raw.history || [];
     state.canCounts = raw.canCounts && typeof raw.canCounts === "object" ? raw.canCounts : {};
@@ -80,7 +93,10 @@ function findStone(id) {
 
 function removeStone(id) {
   state.bag = state.bag.filter((s) => s.id !== id);
-  if (state.targetId === id) state.targetId = null;
+  if (state.targetId === id) {
+    state.targetId = null;
+    state.washLock = -1;
+  }
   if (state.matId === id) state.matId = null;
 }
 
@@ -106,7 +122,7 @@ function fmtCost(n) {
 }
 
 function costYuan(n) {
-  return `${fmtCost(n)}块钱`;
+  return `${fmtCost(n)} 元`;
 }
 
 function cloneCost(src) {
@@ -264,7 +280,7 @@ function stoneHTML(stone, opts = {}) {
       : "";
 
   return `
-    <article class="${cls}" data-id="${stone.id}" ${opts.actions ? 'draggable="true"' : ""}>
+    <article class="${cls}" data-id="${stone.id}" ${opts.picker ? 'role="button" tabindex="0"' : ""} ${opts.actions ? 'draggable="true"' : ""}>
       ${ribbon}
       <div class="stone-top">
         <div class="stone-name">${stoneTitle(stone)}</div>
@@ -287,7 +303,17 @@ function renderStats() {
   if ($("#stat-cost")) $("#stat-cost").textContent = costYuan(state.stats.cost);
 }
 
-function matchStoneFilter(stone, filter, gradeFilter) {
+function canFuse(stone) {
+  return !!stone && !stone.hammered && !stone.finalHammered;
+}
+
+function matchStoneFilter(stone, filter, gradeFilter, query) {
+  if (query) {
+    const star = String(stone.starIndex).padStart(2, "0");
+    const labels = [stoneTitle(stone), "星序 " + star, STAR_NAMES[stone.starIndex - 1],
+      ...stone.affixes.map((a) => RARITY_META[a.rarity].name + formatAffix(a))];
+    if (!labels.some((label) => label.includes(query))) return false;
+  }
   if (gradeFilter && gradeFilter !== "all" && stone.grade !== gradeFilter) return false;
   if (filter === "treasure") return stone.treasure;
   if (filter === "seal") return stone.seal;
@@ -298,13 +324,24 @@ function matchStoneFilter(stone, filter, gradeFilter) {
 }
 
 function bagVisible() {
-  return state.bag.filter((s) => matchStoneFilter(s, state.bagFilter, state.bagGradeFilter));
+  return state.bag.filter((s) => matchStoneFilter(s, state.bagFilter, state.bagGradeFilter, state.search));
+}
+
+function moreStones(total, limit) {
+  if (total <= limit) return "";
+  return `<button class="btn" data-more type="button">继续显示（已展示 ${limit} / ${total}）</button>`;
 }
 
 function renderBag() {
   const t = findStone(state.targetId);
   const m = findStone(state.matId);
-  const bits = [`${state.bag.length} 颗`];
+  const list = bagVisible();
+  const count = list.length === state.bag.length ? list.length : list.length + " / " + state.bag.length;
+  const bits = [count + " 颗"];
+  $("#go-forge").textContent = t && m ? "去合成 · 已配对" : "去合成";
+  $$(".bag-toolbar .stone-search").forEach((field) => {
+    if (field !== document.activeElement) field.value = state.search;
+  });
   if (t) bits.push("已选目标");
   if (m) bits.push("已选材料");
   $$(".bag-summary").forEach((el) => {
@@ -316,40 +353,79 @@ function renderBag() {
   $$(".bag-filters [data-bag-filter]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.bagFilter === state.bagFilter);
   });
-  let html;
+  const box = $(".panel.active .inventory");
+  if (!box) return;
   if (!state.bag.length) {
-    html = `<div class="empty">背包空空如也 · 先打造一颗胚子</div>`;
-  } else {
-    const list = bagVisible();
-    html = list.length
-      ? list
-          .map((s) =>
-            stoneHTML(s, {
-              actions: true,
-              selectedTarget: s.id === state.targetId,
-              selectedMat: s.id === state.matId,
-            })
-          )
-          .join("")
-      : `<div class="empty">当前筛选下没有星源石</div>`;
+    box.innerHTML = '<div class="empty">背包里还没有星源石<br>自定义一颗，或批量打造一组胚子</div>';
+    return;
   }
-  $$(".inventory").forEach((box) => {
-    box.innerHTML = html;
-  });
+  if (!list.length) {
+    box.innerHTML = '<div class="empty">未找到匹配的星源石<br><button class="btn" data-reset>重置筛选</button></div>';
+    return;
+  }
+  box.innerHTML = list.slice(0, state.bagLimit).map((s) => stoneHTML(s, {
+    actions: true,
+    selectedTarget: s.id === state.targetId,
+    selectedMat: s.id === state.matId,
+  })).join("") + moreStones(list.length, state.bagLimit);
+}
+
+function socketContent(stone, target) {
+  const role = target ? "目标石" : "材料石";
+  if (!stone) {
+    const hint = target ? "继承品级与星序" : "提供候选词条";
+    return `<button class="socket-empty socket-pick" type="button"><b>＋</b>选择${role}<small>${hint}</small></button>`;
+  }
+  return stoneHTML(stone) + `<button class="btn socket-pick" type="button">更换${role}</button>`;
+}
+
+function matchingMaterial() {
+  const last = state.lastMaterial;
+  if (!last || !state.targetId || state.matId) return null;
+  return state.bag.find((s) => canFuse(s) && s.id !== state.targetId && !s.seal &&
+    s.grade === last.grade && crownCount(s) === crownCount(last) && epicSkillCount(s) === epicSkillCount(last));
+}
+
+function fuseStep(t, m) {
+  const candidates = state.bag.filter(canFuse);
+  if (candidates.length < 2) return { label: "去打造胚子", hint: "需要两颗未锤炼的星源石，当前可用 " + candidates.length + " 颗", tab: "craft" };
+  if (!canFuse(t)) return { label: "选择目标石", hint: t ? "已锤炼的石头无法参与合成，请更换目标。" : "结果将继承目标石的品级与星序", slot: "target" };
+  if (!canFuse(m)) return { label: "选择材料石", hint: "已选 " + stoneTitle(t) + "，还差一颗材料石", slot: "mat" };
+  const ring = $("#use-ring").checked;
+  return {
+    label: "开始合成",
+    hint: `消耗两颗石头 · 继承${GRADE_META[t.grade].name}星序 ${t.starIndex} · ${ring ? "固能环 " + costYuan(COST.ring) : "词条品级重随机"}`,
+  };
 }
 
 function renderSockets() {
   const t = findStone(state.targetId);
   const m = findStone(state.matId);
-  $("#socket-target").innerHTML = t
-    ? stoneHTML(t, { canDrop: true, selectedTarget: true })
-    : `<div class="empty socket-empty"><span>从背包指定目标石<br>结果继承其品级与星序</span><button type="button" class="btn gold socket-pick">选择</button></div>`;
-  $("#socket-mat").innerHTML = m
-    ? stoneHTML(m, { canDrop: true, selectedMat: true })
-    : `<div class="empty socket-empty"><span>从背包指定材料石<br>词条并入抽取池</span><button type="button" class="btn gold socket-pick">选择</button></div>`;
-
-  if (t && m) renderLiveOdds(t, m);
-  else $("#live-odds").innerHTML = `<div class="hint">放入双石后，这里会显示本次合成的皇冠分布。</div>`;
+  $("#socket-target").innerHTML = socketContent(t, true);
+  $("#socket-mat").innerHTML = socketContent(m, false);
+  $('[data-clear="target"]').disabled = !t;
+  $('[data-clear="mat"]').disabled = !m;
+  $("#swap-stones").disabled = !canFuse(t) || !canFuse(m);
+  const refill = matchingMaterial();
+  $("#refill-stone").hidden = !refill;
+  if (refill) $("#refill-stone").textContent = "补同类 · " + stoneTitle(refill);
+  const step = fuseStep(t, m);
+  const preview = $("#fuse-preview");
+  preview.textContent = step.hint;
+  if (canFuse(t) && canFuse(m)) {
+    const chance = sealChance(t, m, $("#use-ring").checked);
+    const pct = (chance * 100).toLocaleString("zh-CN", { maximumFractionDigits: chance >= .01 ? 2 : 6 });
+    const seal = document.createElement("strong");
+    seal.textContent = (t.seal || m.seal ? "将消耗玉玺 · " : "") + "本次玉玺概率 " + pct + "%";
+    preview.appendChild(seal);
+  }
+  $("#btn-fuse").textContent = state.fusing ? "凝结中…" : step.label;
+  $("#btn-fuse").disabled = state.fusing;
+  const feedback = $("#fuse-feedback");
+  feedback.hidden = !state.lastResult || state.lastResult !== t;
+  if (!feedback.hidden) feedback.textContent = "上次合成 · " + stoneTitle(t) + " · 抗魔 +" + t.exorcism + "，已放入目标槽";
+  if (canFuse(t) && canFuse(m)) renderLiveOdds(t, m);
+  else $("#live-odds").replaceChildren();
 }
 
 function renderHistory() {
@@ -372,8 +448,21 @@ function renderHistory() {
     .join("");
 }
 
+// 玉玺要求整颗史诗石的四条全为史诗及以上技攻。不开环时还要逐条重掷品级。
+function sealChance(target, material, ring) {
+  if (target.grade !== "epic") return 0;
+  const count = ring ? epicSkillCount : skillCount;
+  const odds = skillOdds(target.grade, count(target), material.grade, count(material));
+  const allSkills = odds.dist[odds.draws].p;
+  if (ring) return allSkills;
+  const total = Object.values(WASH_TABLE).reduce((sum, weight) => sum + weight, 0);
+  return allSkills * (WASH_TABLE.epic / total) ** odds.draws;
+}
+
 function renderLiveOdds(t, m) {
   const odds = skillOdds(t.grade, crownCount(t), m.grade, crownCount(m));
+  const possible = odds.dist.filter((d) => d.p > 1e-10);
+  const best = possible[possible.length - 1];
   const rows = odds.dist
     .filter((d) => d.p > 1e-10)
     .map((d) => {
@@ -387,6 +476,7 @@ function renderLiveOdds(t, m) {
     .join("");
   $("#live-odds").innerHTML = `
     <div class="odds-card">
+      <div class="odds-head"><strong>本次皇冠分布</strong><span>最多 ${best.k} 皇冠 · ${(best.p * 100).toFixed(1)}%</span></div>
       <div class="hint" style="margin-bottom:8px">
         官方单槽：目标词条 ${fmtPct(odds.weights.display.target)} · 材料词条 ${fmtPct(odds.weights.display.material)}
         <br>首槽皇冠 ${(odds.pSlot * 100).toFixed(2)}% · 不放回抽 ${odds.draws} 条
@@ -396,14 +486,24 @@ function renderLiveOdds(t, m) {
 }
 
 function setTarget(id) {
-  if (state.matId === id) state.matId = null;
+  if (state.matId === id) {
+    if (state.targetId && !$("#panel-hammer").classList.contains("active")) return toast("这颗已是材料，可在合成页互换", "deny");
+    state.matId = null;
+  }
+  if ($("#panel-forge").classList.contains("active") && !canFuse(findStone(id))) return toast("已锤炼的星源石不能合成", "deny");
+  state.washLock = -1;
   state.targetId = id;
   sfx("selectTarget");
   refresh();
 }
 
 function setMat(id) {
-  if (state.targetId === id) state.targetId = null;
+  if (!canFuse(findStone(id))) return toast("已锤炼的星源石不能作材料", "deny");
+  if (state.targetId === id) {
+    if (state.matId) return toast("这颗已是目标，可在合成页互换", "deny");
+    state.targetId = null;
+    state.washLock = -1;
+  }
   state.matId = id;
   sfx("selectMat");
   refresh();
@@ -430,11 +530,17 @@ function toggleMat(id) {
 }
 
 function pickerVisible() {
-  return state.bag.filter((s) => matchStoneFilter(s, state.pickerFilter, state.pickerGradeFilter));
+  const otherId = state.pickerSlot === "target" ? state.matId : state.targetId;
+  const query = $("#picker-search").value.trim();
+  return state.bag.filter((s) => canFuse(s) && s.id !== otherId &&
+    matchStoneFilter(s, state.pickerFilter, state.pickerGradeFilter, query));
 }
 
 function openStonePicker(slot) {
   state.pickerSlot = slot;
+  state.pickerLimit = 24;
+  $("#picker-search").value = "";
+  $("#stone-picker-list").scrollTop = 0;
   state.pickerFilter = "all";
   state.pickerGradeFilter = "all";
   const box = $("#stone-picker");
@@ -443,11 +549,16 @@ function openStonePicker(slot) {
   box.classList.add("show");
   document.body.classList.add("picker-open");
   renderStonePicker();
+  $(".app").inert = true;
+  $("#stone-picker-close").focus({ preventScroll: true });
   sfx("tab");
 }
 
 function closeStonePicker() {
+  const slot = state.pickerSlot;
   state.pickerSlot = null;
+  $(".app").inert = false;
+  $("#socket-" + slot + " .socket-pick")?.focus({ preventScroll: true });
   const box = $("#stone-picker");
   if (!box) return;
   box.classList.remove("show");
@@ -466,23 +577,18 @@ function renderStonePicker() {
   $$("#stone-picker-filters [data-picker-filter]").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.pickerFilter === state.pickerFilter);
   });
-  if (!state.bag.length) {
-    list.innerHTML = `<div class="empty">背包是空的 · 先到「打造」页做一颗胚子</div>`;
-    return;
-  }
   const stones = pickerVisible();
+  $("#picker-count").textContent = `${stones.length} 颗可选 · 已排除另一槽和已锤炼的石头`;
   if (!stones.length) {
-    list.innerHTML = `<div class="empty">当前筛选下没有星源石</div>`;
+    list.innerHTML = '<div class="empty">没有匹配的星源石<br><button class="btn" data-reset>重置筛选</button> <button class="btn" data-craft>去打造</button></div>';
     return;
   }
-  list.innerHTML = stones
-    .map((s) =>
-      stoneHTML(s, {
-        selectedTarget: s.id === state.targetId,
-        selectedMat: s.id === state.matId,
-      })
-    )
-    .join("");
+  list.innerHTML = stones.slice(0, state.pickerLimit)
+    .map((s) => stoneHTML(s, {
+      picker: true,
+      selectedTarget: s.id === state.targetId,
+      selectedMat: s.id === state.matId,
+    })).join("") + moreStones(stones.length, state.pickerLimit);
 }
 
 let pickerDrag = { y: 0, moved: false };
@@ -493,9 +599,17 @@ function switchTab(tab) {
   $$(".tabs [data-tab]").forEach((b) => b.classList.toggle("active", b.dataset.tab === tab));
   $$(".panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${tab}`));
   const current = $(`.tabs [data-tab="${tab}"]`);
-  const now = $("#nav-now");
-  if (now) now.textContent = current?.textContent?.trim() || "";
+  const otherPage = !$(`.nav-bar [data-go-tab="${tab}"]`);
+  $("#nav-more").textContent = otherPage ? current.textContent.trim() + " ▾" : "更多";
+  $("#nav-more").classList.toggle("active", otherPage);
+  $$(".nav-bar [data-go-tab], .tabs [data-tab]").forEach((btn) => {
+    if ((btn.dataset.goTab || btn.dataset.tab) === tab) btn.setAttribute("aria-current", "page");
+    else btn.removeAttribute("aria-current");
+  });
   closeSidenav();
+  if (tab === "craft" || tab === "forge") renderBag();
+  if (tab === "forge") renderSockets();
+  if (tab === "hammer") renderHammer();
   if (window.matchMedia("(max-width: 900px)").matches) {
     $(".nav-bar")?.scrollIntoView({ block: "start" });
   }
@@ -508,6 +622,7 @@ function syncNavToggle() {
   btn.textContent = open ? "关闭" : "菜单";
   btn.title = open ? "关闭菜单" : "打开菜单";
   btn.setAttribute("aria-expanded", open ? "true" : "false");
+  $("#nav-more").setAttribute("aria-expanded", String(open));
 }
 
 function openSidenav() {
@@ -541,7 +656,7 @@ function refresh() {
   renderHistory();
   renderStats();
   renderWash();
-  renderHammer();
+  if ($("#panel-hammer").classList.contains("active")) renderHammer();
   save();
 }
 
@@ -590,11 +705,31 @@ function renderCustomSlots() {
   }).join("");
 }
 
+function batchSize(skillN) {
+  return Number($("#batch-count").value) || (skillN === 1 ? 100 : 10);
+}
+
+function showCraftPrices() {
+  const skills = $$(".custom-slot").filter((row) =>
+    $("[data-type]", row).value === "skillAtk" && $("[data-rarity]", row).value === "epic"
+  ).length;
+  $("#btn-custom").textContent = "放入背包 · " + costYuan(COST.generate[skills]);
+  $$("[data-skills]").forEach((button) => {
+    const skillN = Number(button.dataset.skills);
+    const count = batchSize(skillN);
+    button.innerHTML = `<strong>${skillN} 史诗技攻 × ${count}</strong><small>${costYuan(count * COST.generate[skillN])}</small>`;
+  });
+}
+
 function doBatchEpicSkill(count, skillN) {
   const stones = spawnEpicSkillStones(count, skillN);
-  stones.forEach((s) => addStone(s));
+  // 按界面顺序放入，前两张卡片对应当前的目标和材料。
+  for (let i = stones.length - 1; i >= 0; i--) addStone(stones[i]);
   addCost(count * (COST.generate[skillN] || 0));
   state.targetId = stones[0].id;
+  state.matId = stones[1]?.id || null;
+  state.washLock = -1;
+  clearBagSearch();
   sfx("batch");
   const fee = COST.generate[skillN];
   toast(
@@ -616,7 +751,13 @@ function doCustom() {
   addStone(stone);
   const fee = COST.generate[epicSkillCount(stone)] || 0;
   addCost(fee);
-  if (isHammerCandidate(stone)) state.targetId = stone.id;
+  if (!canFuse(findStone(state.targetId)) || (state.matId && isHammerCandidate(stone))) {
+    state.targetId = stone.id;
+    state.washLock = -1;
+  } else if (!state.matId) {
+    state.matId = stone.id;
+  }
+  clearBagSearch();
   sfx("craft");
   toast(
     fee
@@ -723,6 +864,7 @@ function playFuseReveal(stone, sourcePool = []) {
       settled = true;
       timers.forEach(clearTimeout);
       setTimeout(() => {
+        overlay.onclick = null;
         overlay.classList.remove("show");
         overlay.innerHTML = "";
         resolve();
@@ -771,17 +913,21 @@ function playFuseReveal(stone, sourcePool = []) {
       finish(360);
     };
     $("#btn-skip-reveal")?.addEventListener("click", skip);
-    overlay.addEventListener("click", (e) => {
+    overlay.onclick = (e) => {
       if (e.target === overlay) skip();
-    });
+    };
+    $("#btn-skip-reveal").focus({ preventScroll: true });
   });
 }
 
 async function doFuse() {
-  if (state.fusing) return;
+  if (state.fusing || state.hammering) return;
   const t = findStone(state.targetId);
   const m = findStone(state.matId);
-  if (!t || !m) return toast("请先指定目标石与材料石", "deny");
+  const step = fuseStep(t, m);
+  if (step.tab) return switchTab(step.tab);
+  if (step.slot) return openStonePicker(step.slot);
+  if (t.id === m.id) return toast("请选两颗不同的星源石", "deny");
   const useRing = $("#use-ring").checked;
   const before = `${stoneTitle(t)} + ${stoneTitle(m)}`;
   const sourcePool = [...t.affixes, ...m.affixes].map(cloneAffix);
@@ -795,6 +941,8 @@ async function doFuse() {
   state.targetId = result.id;
   state.matId = null;
   state.lastResult = result;
+  state.lastMaterial = m;
+  state.washLock = -1;
   state.stats.fuses++;
   state.history.unshift({
     title: stoneTitle(result),
@@ -803,21 +951,26 @@ async function doFuse() {
     detail: `${before}${useRing ? " · 固能环" : ""} → ${stoneTitle(result)} · 抗魔 +${result.exorcism}`,
     when: new Date().toLocaleTimeString(),
   });
+  state.history.length = Math.min(20, state.history.length);
 
   state.fusing = true;
-  const btn = $("#btn-fuse");
-  btn.disabled = true;
-  btn.textContent = "凝结中…";
-
-  await playFuseReveal(result, sourcePool);
-
-  state.fusing = false;
-  btn.disabled = false;
-  btn.textContent = "开始合成";
-
-  if (result.seal) flashSeal();
-  else toast(`合成完成：${stoneTitle(result)}`);
-  refresh();
+  $("#btn-fuse").disabled = true;
+  $("#btn-fuse").textContent = "凝结中…";
+  const quick = $("#quick-fuse").checked;
+  try {
+    save();
+    if (quick) sfx("fuseDone", result);
+    else {
+      $(".app").inert = true;
+      await playFuseReveal(result, sourcePool);
+    }
+  } finally {
+    state.fusing = false;
+    $(".app").inert = false;
+    refresh();
+  }
+  if (!quick) $("#btn-fuse").focus({ preventScroll: true });
+  if (result.seal && !quick) flashSeal();
 }
 
 function fillBurstLayer(el, count, shardRatio = 0.28) {
@@ -947,6 +1100,7 @@ function playHammerReveal(stone, beforeAffixes) {
       settled = true;
       timers.forEach(clearTimeout);
       sfx("reelStop");
+      overlay.onclick = null;
       if (playGod) await playOriginGodFlash();
       setTimeout(() => {
         overlay.classList.remove("show");
@@ -996,9 +1150,10 @@ function playHammerReveal(stone, beforeAffixes) {
       finish(quad ? 200 : 360, quad);
     };
     $("#btn-skip-reveal")?.addEventListener("click", skip);
-    overlay.addEventListener("click", (e) => {
+    overlay.onclick = (e) => {
       if (e.target === overlay) skip();
-    });
+    };
+    $("#btn-skip-reveal").focus({ preventScroll: true });
   });
 }
 
@@ -1080,12 +1235,19 @@ async function doHammer() {
   btn.disabled = true;
   btn.textContent = "锻打中…";
 
-  await playHammerReveal(result, beforeAffixes);
-
-  state.hammering = false;
-  btn.disabled = false;
-  btn.textContent = "锤炼";
+  if (state.matId === t.id) state.matId = null;
   syncHammerSelection();
+  $(".app").inert = true;
+  try {
+    save();
+    await playHammerReveal(result, beforeAffixes);
+  } finally {
+    $(".app").inert = false;
+    state.hammering = false;
+    btn.disabled = false;
+    btn.textContent = "锤炼";
+    btn.focus({ preventScroll: true });
+  }
 
   if (isQuadOrigin(result)) toast("神铸天成：四起源");
   else {
@@ -1320,6 +1482,14 @@ function syncSfxButton() {
   btn.classList.toggle("is-on", Sfx.level() === "on");
 }
 
+function clearBagSearch() {
+  state.search = "";
+  state.bagFilter = "all";
+  state.bagGradeFilter = "all";
+  state.bagLimit = 24;
+  $$(".inventory").forEach((box) => { box.scrollTop = 0; });
+}
+
 function bind() {
   $("#btn-sfx")?.addEventListener("click", (e) => {
     e.stopPropagation();
@@ -1335,7 +1505,8 @@ function bind() {
   document.addEventListener("keydown", (e) => {
     unlockAudio();
     if (e.key === "Escape") {
-      if (!$("#can-run")?.hidden) stopCanRun();
+      if (state.fusing || state.hammering) $("#btn-skip-reveal")?.click();
+      else if (!$("#can-run")?.hidden) stopCanRun();
       else if (!$("#can-modal")?.hidden) closeCanModal();
       else if (state.pickerSlot) closeStonePicker();
       else if (document.body.classList.contains("sidenav-open")) closeSidenav();
@@ -1364,6 +1535,7 @@ function bind() {
     sfx("tab");
   });
   $("#sidenav-backdrop")?.addEventListener("click", closeSidenav);
+  $("#nav-more").addEventListener("click", openSidenav);
 
   $$("[data-go-tab]").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1372,13 +1544,31 @@ function bind() {
     });
   });
 
+  $$(".bag-toolbar .stone-search").forEach((input) => {
+    input.addEventListener("input", () => {
+      state.search = input.value.trim();
+      state.bagLimit = 24;
+      renderBag();
+    });
+  });
   const onBagClick = (e) => {
+    if (e.target.closest("[data-more]")) {
+      state.bagLimit += 24;
+      renderBag();
+      return;
+    }
+    if (e.target.closest("[data-reset]")) {
+      clearBagSearch();
+      renderBag();
+      return;
+    }
     const btn = e.target.closest("[data-act]");
     if (btn) {
       const id = btn.dataset.id;
       if (btn.dataset.act === "target") toggleTarget(id);
       if (btn.dataset.act === "mat") toggleMat(id);
       if (btn.dataset.act === "drop") {
+        if (!confirm("分解「" + stoneTitle(findStone(id)) + "」？分解后无法恢复。")) return;
         removeStone(id);
         sfx("decompose");
         toast("已分解");
@@ -1407,14 +1597,6 @@ function bind() {
   });
 
   $(".sockets")?.addEventListener("click", (e) => {
-    const drop = e.target.closest("[data-act='drop']");
-    if (drop) {
-      removeStone(drop.dataset.id);
-      sfx("decompose");
-      toast("已分解");
-      refresh();
-      return;
-    }
     if (e.target.closest("[data-clear]")) return;
     const socket = e.target.closest("[data-drop]");
     if (!socket) return;
@@ -1422,6 +1604,23 @@ function bind() {
   });
 
   const picker = $("#stone-picker");
+  $("#picker-search").addEventListener("input", () => {
+    state.pickerLimit = 24;
+    renderStonePicker();
+  });
+  picker.addEventListener("keydown", (e) => {
+    const card = e.target.closest('[role="button"]');
+    if (card && (e.key === "Enter" || e.key === " ")) {
+      e.preventDefault();
+      card.click();
+    }
+    if (e.key === "Tab") {
+      const items = picker.querySelectorAll('button, input, [tabindex="0"]');
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && e.target === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && e.target === last) { e.preventDefault(); first.focus(); }
+    }
+  });
   picker?.addEventListener("pointerdown", (e) => {
     if (!e.target.closest("#stone-picker-list")) return;
     pickerDrag = { y: e.clientY, moved: false };
@@ -1432,6 +1631,17 @@ function bind() {
   picker?.addEventListener("click", (e) => {
     if (e.target.closest("[data-picker-close]") || e.target.closest("#stone-picker-close")) {
       closeStonePicker();
+      return;
+    }
+    if (e.target.closest("[data-craft]")) {
+      closeStonePicker();
+      switchTab("craft");
+      return;
+    }
+    if (e.target.closest("[data-reset]")) return openStonePicker(state.pickerSlot);
+    if (e.target.closest("[data-more]")) {
+      state.pickerLimit += 24;
+      renderStonePicker();
       return;
     }
     const grade = e.target.closest("[data-picker-grade]");
@@ -1449,7 +1659,7 @@ function bind() {
       return;
     }
     const card = e.target.closest("#stone-picker-list [data-id]");
-    if (!card || !state.pickerSlot || pickerDrag.moved) return;
+    if (!card || !state.pickerSlot || (e.detail > 0 && pickerDrag.moved)) return;
     if (state.pickerSlot === "target") setTarget(card.dataset.id);
     else setMat(card.dataset.id);
     closeStonePicker();
@@ -1501,6 +1711,7 @@ function bind() {
   $("#wash-stone").addEventListener("click", (e) => {
     const drop = e.target.closest("[data-act='drop']");
     if (drop) {
+      if (!confirm("分解「" + stoneTitle(findStone(drop.dataset.id)) + "」？分解后无法恢复。")) return;
       removeStone(drop.dataset.id);
       state.washLock = -1;
       sfx("decompose");
@@ -1524,6 +1735,7 @@ function bind() {
   $("#hammer-stone").addEventListener("click", (e) => {
     const drop = e.target.closest("[data-act='drop']");
     if (drop) {
+      if (!confirm("分解「" + stoneTitle(findStone(drop.dataset.id)) + "」？分解后无法恢复。")) return;
       removeStone(drop.dataset.id);
       sfx("decompose");
       toast("已分解");
@@ -1544,10 +1756,23 @@ function bind() {
   });
 
   $("#btn-custom").addEventListener("click", doCustom);
-  $("#btn-batch-epic1").addEventListener("click", () => doBatchEpicSkill(100, 1));
-  $("#btn-batch-epic2").addEventListener("click", () => doBatchEpicSkill(10, 2));
-  $("#btn-batch-epic3").addEventListener("click", () => doBatchEpicSkill(10, 3));
-  $("#btn-batch-epic4").addEventListener("click", () => doBatchEpicSkill(10, 4));
+  $(".craft-form").addEventListener("change", showCraftPrices);
+  $$("[data-skills]").forEach((button) => {
+    const skills = Number(button.dataset.skills);
+    button.addEventListener("click", () => doBatchEpicSkill(batchSize(skills), skills));
+  });
+  $("#swap-stones").addEventListener("click", () => {
+    [state.targetId, state.matId] = [state.matId, state.targetId];
+    state.washLock = -1;
+    sfx("selectTarget");
+    refresh();
+  });
+  $("#refill-stone").addEventListener("click", () => {
+    const stone = matchingMaterial();
+    if (stone) setMat(stone.id);
+  });
+  $("#use-ring").addEventListener("change", () => { renderSockets(); save(); });
+  $("#quick-fuse").addEventListener("change", save);
   $("#btn-fuse").addEventListener("click", doFuse);
   $("#btn-wash").addEventListener("click", doWash);
   $("#btn-hammer").addEventListener("click", doHammer);
@@ -1591,6 +1816,8 @@ function bind() {
       state.targetId = null;
       state.matId = null;
       state.history = [];
+      state.lastMaterial = state.lastResult = null;
+      clearBagSearch();
       state.stats = { fuses: 0, seals: 0, treasures: 0, origins: 0, skill2: 0, skill3: 0, cost: 0 };
       refresh();
     });
@@ -1693,8 +1920,10 @@ function fillConfigCopy() {
 
   const craftHint = $("#craft-hint");
   if (craftHint) {
-    craftHint.textContent = `先在这里做出星源石，放入背包后再去合成、洗练或锤炼。每个槽都会生成一条词条；没改过的槽会随机补一条 T${JUNK_MIN_TIER}～T7、不带皇冠的词条。生成成本按「成本」页现价：1 史诗技攻 ${costYuan(COST.generate[1])} · 2 史诗技攻 ${costYuan(COST.generate[2])} · 3 史诗技攻 ${costYuan(COST.generate[3])} · 4 史诗技攻 ${costYuan(COST.generate[4])}。合成本身不计成本，勾选固能环每次 ${costYuan(COST.ring)}。`;
+    craftHint.textContent = "自定义品级和词条，或批量生成。每批前两颗自动放入合成槽。";
   }
+  showCraftPrices();
+  renderSockets();
 
   const washHint = $("#wash-hint");
   if (washHint) {

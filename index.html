@@ -52,7 +52,7 @@
       </div>
       <div class="tabs-track sidenav-track">
         <button type="button" data-tab="cost">成本</button>
-        <button type="button" class="active" data-tab="craft">打造</button>
+        <button type="button" class="active" data-tab="craft" aria-current="page">打造</button>
         <button type="button" data-tab="forge">合成</button>
         <button type="button" data-tab="wash">洗练</button>
         <button type="button" data-tab="hammer">锤炼</button>
@@ -63,7 +63,11 @@
     </nav>
     <div class="workspace-main">
     <div class="nav-bar">
-      <span id="nav-now">打造</span>
+      <button type="button" data-go-tab="craft" aria-current="page">打造</button>
+      <button type="button" data-go-tab="forge">合成</button>
+      <button type="button" data-go-tab="wash">洗练</button>
+      <button type="button" data-go-tab="hammer">锤炼</button>
+      <button type="button" id="nav-more" aria-controls="sidenav" aria-expanded="false">更多</button>
     </div>
 
     <section id="panel-craft" class="panel active">
@@ -84,15 +88,23 @@
             </label>
           </div>
           <div id="custom-slots" class="custom-slots"></div>
-          <div class="btn-row">
-            <button class="btn gold" id="btn-custom">放入背包</button>
-            <button class="btn" id="btn-batch-epic1">生成 100 颗 1 史诗技攻</button>
-            <button class="btn" id="btn-batch-epic2">生成 10 颗 2 史诗技攻</button>
-            <button class="btn" id="btn-batch-epic3">生成 10 颗 3 史诗技攻</button>
-            <button class="btn" id="btn-batch-epic4">生成 10 颗 4 史诗技攻</button>
+          <button class="btn gold primary" id="btn-custom">放入背包</button>
+          <div class="batch-head">
+            <h3>批量打造</h3>
+            <label>每批 <select id="batch-count" aria-label="每批生成数量">
+              <option value="0">默认数量</option>
+              <option value="2">2 颗</option><option value="10">10 颗</option>
+              <option value="50">50 颗</option><option value="100">100 颗</option>
+            </select></label>
+          </div>
+          <div class="batch-grid">
+            <button class="btn" id="btn-batch-epic1" data-skills="1"></button>
+            <button class="btn" id="btn-batch-epic2" data-skills="2"></button>
+            <button class="btn" id="btn-batch-epic3" data-skills="3"></button>
+            <button class="btn" id="btn-batch-epic4" data-skills="4"></button>
           </div>
           <div class="btn-row craft-next">
-            <button type="button" class="btn gold" data-go-tab="forge">去做合成</button>
+            <button type="button" class="btn gold" id="go-forge" data-go-tab="forge">去合成</button>
             <button type="button" class="btn" data-go-tab="wash">去洗练</button>
             <button type="button" class="btn" data-go-tab="hammer">去锤炼</button>
           </div>
@@ -103,6 +115,7 @@
             <span class="bag-summary"></span>
           </div>
           <div class="bag-toolbar">
+            <input class="stone-search" type="search" placeholder="搜索词条、星序或星名" aria-label="搜索背包" maxlength="40">
             <div class="bag-filters bag-filters-grade">
               <button type="button" class="btn active" data-bag-grade="all">全部</button>
               <button type="button" class="btn" data-bag-grade="rare">稀有</button>
@@ -133,6 +146,7 @@
             <span class="bag-summary"></span>
           </div>
           <div class="bag-toolbar">
+            <input class="stone-search" type="search" placeholder="搜索词条、星序或星名" aria-label="搜索背包" maxlength="40">
             <div class="bag-filters bag-filters-grade">
               <button type="button" class="btn active" data-bag-grade="all">全部</button>
               <button type="button" class="btn" data-bag-grade="rare">稀有</button>
@@ -156,7 +170,11 @@
 
         <div class="forge">
           <div class="forge-title">星源祭坛</div>
-          <p class="hint">结果继承目标石的品级与星序。从两石全部词条里按官方权重不放回抽取：同品级时每条机会均等；不同品级时材料 / 目标权重不同。一条来源最多进入结果一次，所以 3 史诗技攻 + 3 史诗技攻最少 2 技攻。</p>
+          <div class="forge-tools">
+            <button class="btn" type="button" id="swap-stones">⇄ 互换</button>
+            <button class="btn" type="button" id="refill-stone" hidden>补同类材料</button>
+            <label><input type="checkbox" id="quick-fuse"> 快速合成</label>
+          </div>
           <div class="sockets">
             <div class="socket" data-drop="target">
               <div class="socket-head">
@@ -165,7 +183,6 @@
               </div>
               <div id="socket-target"></div>
             </div>
-            <div class="plus"><span>合</span></div>
             <div class="socket" data-drop="mat">
               <div class="socket-head">
                 <h3>材料石</h3>
@@ -175,14 +192,15 @@
             </div>
           </div>
           <div class="fuse-wrap">
-            <label class="check"><input type="checkbox" id="use-ring" /> 消耗合成固能环（保留抽中词条的原数值）</label>
-            <div><button class="btn gold" id="btn-fuse">开始合成</button></div>
+            <label class="check"><input type="checkbox" id="use-ring"> 固能环 · 保留抽中词条的原数值</label>
+            <p id="fuse-preview" aria-live="polite"></p>
+            <button class="btn gold primary" id="btn-fuse">开始合成</button>
+            <div id="fuse-feedback" role="status" hidden></div>
           </div>
+          <div id="live-odds"></div>
         </div>
 
         <div class="side">
-          <h2>本次概率</h2>
-          <div id="live-odds"></div>
           <h2>合成记录</h2>
           <div id="history" class="history"></div>
         </div>
@@ -520,6 +538,7 @@
         <h2 id="stone-picker-title">选择星源石</h2>
         <button type="button" class="btn" id="stone-picker-close">关闭</button>
       </div>
+      <input class="stone-search" id="picker-search" type="search" placeholder="搜索词条、星序或星名" aria-label="搜索可选星源石" maxlength="40">
       <div class="stone-picker-filters" id="stone-picker-filters">
         <div class="bag-filters bag-filters-grade">
           <button type="button" class="btn active" data-picker-grade="all">全部</button>
@@ -537,6 +556,7 @@
           <button type="button" class="btn" data-picker-filter="crown4">4皇冠</button>
         </div>
       </div>
+      <p class="hint" id="picker-count" aria-live="polite"></p>
       <div id="stone-picker-list" class="stone-picker-list"></div>
     </div>
   </div>
@@ -576,8 +596,8 @@
       <div class="can-king-foot">STAR CAN · KING</div>
     </div>
   </div>
-  <div class="toast" id="toast"></div>
-  <div class="fuse-reveal" id="fuse-reveal"></div>
+  <div class="toast" id="toast" role="status"></div>
+  <div class="fuse-reveal" id="fuse-reveal" role="dialog" aria-modal="true" aria-label="词条揭晓"></div>
   <div class="seal-flash" id="seal-flash">
     <div class="fx-burst seal-burst"></div>
     <div class="fx-burst seal-burst-2"></div>
